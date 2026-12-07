@@ -122,7 +122,7 @@ a{color:var(--green);font-weight:700}
 </div>
 
 <canvas id="mini" width="300" height="300" hidden aria-label="Farm map. Click a marker to travel there."></canvas>
-<div id="hint" hidden><b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump · drag or two-finger swipe to look · <b>E</b> open a pen · <b>H</b> controls</div>
+<div id="hint" hidden><b>W/S</b> walk · <b>A/D</b> turn · or click the ground to walk there · <b>Shift</b> run · <b>Space</b> jump · <b>E</b> open a pen · <b>H</b> controls</div>
 <div id="joy" aria-hidden="true"><div id="knob"></div></div>
 <style>
 .kc{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 9px;border-radius:9px;background:linear-gradient(#fff,#ece4d4);border:1px solid #cdbf9f;box-shadow:0 3px 0 #b9a985,0 4px 10px rgba(0,0,0,.12);font:700 14px Manrope,sans-serif;color:#2a2116;white-space:nowrap}
@@ -521,16 +521,17 @@ const GUIDE=touch?[
  [kc('Tap'),'Say hi','Tap an animal and it reacts.'],
  [kc('Map'),'Fast travel','Use the Map button to jump straight to any pen.']]
 :[
- ['<div class="pad"><i></i><i></i></div>','Look around','On a trackpad, swipe with two fingers, or click and drag. With a mouse, click and drag. Pinch or scroll to zoom.'],
- ['<div class="wasd">'+['W','A','S','D'].map(k=>kc(k)).join('')+'</div>','Walk','W A S D, or the arrow keys.'],
+ ['<div class="wasd">'+['W','A','S','D'].map(k=>kc(k)).join('')+'</div>','Walk and turn','W and S walk forward and back. A and D turn. The camera follows behind you, so you never need to steer it.'],
+ [kc('Click','w'),'Click to walk','Or just click anywhere on the ground and the farmer walks there.'],
+ ['<div class="pad"><i></i><i></i></div>','Look around (optional)','Swipe with two fingers or drag to look around. Pinch or scroll to zoom. The camera settles back behind you when you walk.'],
  [kc('Shift','w')+'<span style="font-weight:700">+</span>'+kc('W'),'Run','Hold Shift while you walk.'],
  [kc('Space','xw'),'Jump','A small hop. The animals love it.'],
  [kc('E','gold'),'Open a pen','Walk up to a pen. When "Press E" appears, press E to read that chapter.'],
  [kc('V'),'Switch view','Toggle first-person and third-person.'],
- [kc('Click','w'),'Say hi','Click an animal and it reacts.']];
+ [kc('Click','w'),'Say hi','Click an animal and it says something about my work.']];
 $('#gGrid').innerHTML=GUIDE.map(([v,b,s])=>`<div class="gi"><div class="vis">${v}</div><div><b>${b}</b><span class="gd">${s}</span></div></div>`).join('');
 if(touch)$('#gTip').innerHTML='Follow the golden beacon to your next mission. Tap Controls to see this again.';
-const DRILL=touch?[['look','Look around'],['walk','Walk']]:[['look','Look around'],['walk','Walk'],['run','Run'],['jump','Jump']];
+const DRILL=touch?[['look','Look around'],['walk','Walk']]:[['walk','Walk (W)'],['turn','Turn (A / D)'],['run','Run (Shift)'],['jump','Jump (Space)']];
 const drillDone=new Set();let drillOn=false;
 function showGuide(){$('#guide').hidden=false;setTimeout(()=>$('#gGo').focus({preventScroll:true}),50)}
 function closeGuide(){if($('#guide').hidden)return;$('#guide').hidden=true;window.FARM&&FARM.focus();
