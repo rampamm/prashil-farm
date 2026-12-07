@@ -1046,13 +1046,12 @@ function step(dt, t) {
   windU.value = t;
   // player
   if (started) {
-    // keyboard: W/S move along the way the farmer faces, A/D turn him; the camera follows behind
-    const kf = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), kt = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
-    let mx_ = 0, mz_ = 0, mag = 0, steer = false;
-    if (kt) { P.face -= kt * dt * (kf ? 2.2 : 2.8); steer = true; UI.drill && UI.drill('turn'); }
-    if (kf) { mx_ = Math.sin(P.face) * kf; mz_ = Math.cos(P.face) * kf; mag = 1; steer = true; walkTo = null; }
-    else if (Math.abs(joy.x) + Math.abs(joy.y) > .05) { const dX = -Math.sin(camYaw), dZ = -Math.cos(camYaw), rX = Math.cos(camYaw), rZ = -Math.sin(camYaw);
-      mx_ = dX * joy.y + rX * joy.x; mz_ = dZ * joy.y + rZ * joy.x; mag = Math.hypot(mx_, mz_); }
+    // WASD walk relative to the screen; ←/→ turn the view; the camera eases in behind the farmer as he walks
+    const rot = (keys.arrowright ? 1 : 0) - (keys.arrowleft ? 1 : 0);
+    if (rot) { camYaw -= rot * dt * 2.4; lookAt = clock - .9; UI.drill && UI.drill('turn'); }
+    let f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) + joy.y, r = (keys.d ? 1 : 0) - (keys.a ? 1 : 0) + joy.x;
+    const dX = -Math.sin(camYaw), dZ = -Math.cos(camYaw), rX = Math.cos(camYaw), rZ = -Math.sin(camYaw);
+    let mx_ = dX * f + rX * r, mz_ = dZ * f + rZ * r, mag = Math.hypot(mx_, mz_);
     if (mag < .05 && walkTo) { mx_ = walkTo.x - P.pos.x; mz_ = walkTo.z - P.pos.z; const d = Math.hypot(mx_, mz_); if (d < .4) walkTo = null; mag = Math.min(1, d); }
     if (mag > 0) { mx_ /= mag; mz_ /= mag; mag = Math.min(1, mag); }
     const run = keys.shift || mag > .95 && isTouch ? 1 : 0, sp = (run ? 9 : 5) * mag;
@@ -1061,9 +1060,9 @@ function step(dt, t) {
     const before = P.pos.clone(); P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt; collide(P.pos);
     if (walkTo && P.pos.distanceTo(before) < sp * dt * .2) { walkTo.stuck = (walkTo.stuck || 0) + dt; if (walkTo.stuck > .6) walkTo = null; }
     const spd = Math.hypot(P.vel.x, P.vel.z);
-    if (spd > .3 && !steer) P.face = angLerp(P.face, Math.atan2(P.vel.x, P.vel.z), ease(dt, 12));
-    if (fp && !steer && spd < .3 && mag < .05) P.face = angLerp(P.face, camYaw + PI, ease(dt, 6));
-    if ((steer || spd > .5) && clock - lookAt > 1.2) camYaw = angLerp(camYaw, P.face + PI, ease(dt, fp ? 14 : kt ? 7 : isTouch ? 1.4 : 2.4));
+    if (spd > .3) P.face = angLerp(P.face, Math.atan2(P.vel.x, P.vel.z), ease(dt, 12));
+    if (fp && spd < .3 && mag < .05) P.face = angLerp(P.face, camYaw + PI, ease(dt, 6));
+    if (!fp && spd > .5 && clock - lookAt > 1.2 && Math.cos(P.face - camYaw - PI) > -.2) camYaw = angLerp(camYaw, P.face + PI, ease(dt, isTouch ? 1.2 : 1.5));
     if (P.y > 0 || P.vy > 0) { P.vy -= 16 * dt; P.y += P.vy * dt; if (P.y <= 0) { P.y = 0; P.vy = 0; } }
     P.phase += dt * spd * 1.9; P.run = lerp(P.run, Math.min(1, spd / 5), ease(dt, 8));
   }
