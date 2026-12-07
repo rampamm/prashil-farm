@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Prashil's Farm · Prashil Shrestha</title>
+<meta name="description" content="Prashil Shrestha's interactive resume: walk a 3D farm where every pen holds a chapter. Full-stack & AI engineer, B.Eng. ICE at Chulalongkorn, co-founder of AuraFarm.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Prashil's Farm · a resume you can walk through">
+<meta property="og:description" content="Prashil Shrestha · Full-stack & AI engineer · B.Eng. ICE, Chulalongkorn · Co-founder, AuraFarm. Six missions, one chapter in every pen.">
+<meta property="og:url" content="https://rampamm.github.io/prashil-farm/">
+<meta property="og:image" content="https://rampamm.github.io/prashil-farm/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="627">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 28'%3E%3Cellipse cx='11' cy='15.5' rx='9.5' ry='11.5' fill='%23f6c12f' stroke='%23a9760c' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, cinematic, confident: a nature game in late-afternoon light
+   IDEA: the resume is a working farm; every pen holds one chapter
+   PICTURE: a live, sunlit 3D farm filling the screen, animals going about their day
+   COLOUR and TYPE: meadow, straw gold and barn red on warm paper and smoked glass; Fraunces + Manrope
+   LAYOUT: full-bleed world; quiet glass HUD at the edges; paper panels slide in */
+:root{--ink:#1d1912;--paper:#f8f4ec;--paper2:#efe7d6;--muted:#6d6252;--gold:#d9ae55;--gold2:#a97b23;--green:#2f5d3a;--red:#a8321f;--line:#e3d8c4;--glass:rgba(18,16,12,.42);--gl:rgba(255,255,255,.16);--txt:#f8f1e3}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#b9cfdc;color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.disp{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--green);font-weight:700}
+[hidden]{display:none!important}
+.wood{background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(1.35);backdrop-filter:blur(16px) saturate(1.35);color:var(--txt);border:1px solid var(--gl);box-shadow:0 12px 32px rgba(0,0,0,.22)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#hud>*{pointer-events:auto}
+.who{position:absolute;top:16px;left:16px;padding:10px 16px 11px;border-radius:16px;max-width:min(340px,60vw)}
+.who b{display:block;font:600 22px/1.1 Fraunces,Georgia,serif;letter-spacing:-.01em}
+.who span{font-size:12.5px;opacity:.8;letter-spacing:.01em}
+.quest{position:absolute;top:92px;left:16px;width:min(300px,60vw);text-align:left;background:rgba(248,244,236,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.6);border-radius:16px;padding:10px 14px 12px;box-shadow:0 12px 32px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:3px;color:var(--ink)}
+.quest:hover{background:#fff}
+.qtop{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--muted)}
+.quest b{font:600 20px/1.15 Fraunces,Georgia,serif;color:var(--ink)}
+.quest small{font-size:13px;font-weight:600;color:var(--muted)}
+.quest small::before{content:"";display:inline-block;width:14px;height:2px;background:var(--gold);vertical-align:middle;margin-right:7px}
+.eggrow{display:flex;gap:3px}
+.eggrow svg{width:12px;height:16px;display:block}
+.eggrow .pulse{animation:pulse .5s}
+@keyframes pulse{50%{transform:scale(1.7)}}
+.flyegg{position:fixed;left:0;top:0;width:22px;height:28px;margin:-14px 0 0 -11px;z-index:12;pointer-events:none;transition:transform .95s cubic-bezier(.45,-0.35,.55,1);filter:drop-shadow(0 0 10px rgba(255,200,80,.8))}
+.btns{position:absolute;top:16px;right:16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:60vw}
+.hb{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 15px;border-radius:14px;font-weight:600;font-size:14px;transition:background .2s}
+.hb:hover{background:rgba(18,16,12,.6)}
+.hb svg{width:19px;height:19px;flex:none;opacity:.9}
+.hb:focus-visible,#prompt:focus-visible,.lbl:focus-visible,.quest:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#travel{position:absolute;top:70px;right:16px;width:min(310px,86vw);background:rgba(248,244,236,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.6);border-radius:18px;padding:8px;box-shadow:0 18px 40px rgba(0,0,0,.25)}
+#travel button{display:flex;width:100%;align-items:center;gap:12px;min-height:46px;padding:6px 10px;border:0;background:none;border-radius:12px;text-align:left}
+#travel button:hover,#travel button:focus-visible{background:var(--paper2);outline:none}
+#travel i{width:10px;height:10px;border-radius:50%;flex:none}
+#travel span{display:flex;flex-direction:column;line-height:1.25;font-weight:700}
+#travel small{color:var(--muted);font-size:12.5px;font-weight:500}
+#travel .done{margin-left:auto;font-size:12px;font-weight:700;font-style:normal;color:var(--green)}
+#prompt{position:absolute;left:50%;bottom:max(30px,env(safe-area-inset-bottom));transform:translateX(-50%);min-height:52px;padding:0 24px 0 12px;border-radius:999px;font:600 18px Fraunces,Georgia,serif;display:flex;align-items:center;gap:12px;white-space:nowrap;animation:rise .4s ease-out}
+#prompt kbd{font:700 13px Manrope,sans-serif;background:var(--gold);color:#21180a;border-radius:8px;min-width:30px;height:30px;display:grid;place-items:center}
+@keyframes rise{from{opacity:0;transform:translateX(-50%) translateY(10px)}}
+#labels,#bubbles{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;pointer-events:auto;border:1px solid var(--gl);background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--txt);border-radius:999px;padding:4px 12px 5px;font-weight:600;font-size:12.5px;white-space:nowrap;display:flex;gap:7px;align-items:center;will-change:transform}
+.lbl i{width:7px;height:7px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+.lbl.seen::after{content:"";width:8px;height:10px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:var(--gold);box-shadow:0 0 8px rgba(255,200,80,.9)}
+.bub{position:absolute;left:0;top:0;background:rgba(248,244,236,.95);color:var(--ink);border-radius:14px;padding:6px 12px;font-weight:600;font-size:13px;max-width:230px;text-align:center;line-height:1.35;opacity:0;transition:opacity .3s;will-change:transform;box-shadow:0 8px 20px rgba(0,0,0,.18)}
+.bub::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-top-color:rgba(248,244,236,.95);border-bottom:0}
+.bub.on{opacity:1}
+#mini{position:fixed;right:16px;bottom:16px;width:150px;height:150px;border-radius:50%;border:1px solid rgba(255,255,255,.55);box-shadow:0 12px 30px rgba(0,0,0,.3),0 0 0 5px rgba(18,16,12,.25);z-index:5;cursor:pointer;background:#6f8f4a}
+#hint{position:fixed;left:16px;bottom:16px;z-index:5;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--gl);color:var(--txt);border-radius:14px;padding:9px 13px;font-size:12.5px;font-weight:500;max-width:360px;line-height:1.5;transition:opacity 1s}
+#hint b{color:var(--gold);font-weight:700}
+#joy{position:fixed;left:24px;bottom:28px;width:124px;height:124px;border-radius:50%;background:rgba(18,16,12,.25);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.35);z-index:6;touch-action:none;display:none}
+#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(248,244,236,.9);box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.touch.playing #joy{display:block}.touch #hint{display:none}
+#fade{position:fixed;inset:0;background:#f8f4ec;opacity:0;pointer-events:none;z-index:8;transition:opacity .35s}
+#toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:9;padding:12px 20px;border-radius:16px;font-weight:600;max-width:min(540px,90vw);text-align:center}
+#banner{position:fixed;left:50%;top:19%;z-index:8;transform:translateX(-50%);text-align:center;pointer-events:none;color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.45);width:min(92vw,760px)}
+#banner small{display:inline-flex;align-items:center;gap:10px;font:700 13px Manrope,sans-serif;color:var(--gold);letter-spacing:.02em}
+#banner small::before,#banner small::after{content:"";width:34px;height:1px;background:var(--gold)}
+#banner b{display:block;font:500 clamp(38px,6.4vw,66px)/1.05 Fraunces,Georgia,serif;letter-spacing:-.02em;margin:10px 0 6px}
+#banner span{font-weight:600;font-size:15px;opacity:.9}
+#banner.play{animation:bnr 2.8s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes bnr{0%{opacity:0;transform:translateX(-50%) translateY(14px);filter:blur(6px)}14%{opacity:1;transform:translateX(-50%);filter:blur(0)}82%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-14px)}}
+#wp{position:fixed;left:0;top:0;z-index:4;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;will-change:transform;background:none;border:0;padding:0}
+#wp span{background:rgba(248,244,236,.94);color:var(--ink);border-radius:999px;padding:4px 12px;font-weight:700;font-size:12.5px;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#wp i{display:block;width:0;height:0;border-style:solid;border-width:9px 0 9px 15px;border-color:transparent transparent transparent var(--gold);filter:drop-shadow(0 0 6px rgba(255,190,60,.8))}
+@media (min-width:701px){body.pOpen #banner{left:calc(50% - 160px);top:36%;width:min(60vw,640px)}}
+@media (max-width:700px){
+ .who{padding:7px 11px}.who b{font-size:17px}.who span{display:none}
+ .quest{top:60px;width:auto;max-width:calc(100vw - 32px);padding:7px 11px}.quest small{display:none}.quest b{font-size:16px}
+ .btns{gap:6px;max-width:none}.hb span{display:none}.hb{padding:0 11px}
+ #mini{width:104px;height:104px;bottom:26px}
+ #prompt{font-size:16px;bottom:172px}
+}
+</style>
+
+<canvas id="scene" tabindex="0" aria-label="A 3D farm you can walk around. Each pen holds part of Prashil Shrestha's resume."></canvas>
+<div id="labels"></div>
+<div id="bubbles"></div>
+
+<div id="hud" hidden>
+  <div class="who wood"><b>Prashil Shrestha</b><span>Full-stack &amp; AI engineer · AuraFarm co-founder</span></div>
+  <button class="quest" id="quest" title="Fast travel to your next mission"><span class="qtop"><span id="qCount">0 / 7 missions</span><span class="eggrow" id="eggrow" aria-hidden="true"></span></span><b id="qTitle">Gather the eggs</b><small id="qObj">Head to the Chicken Coop</small></button>
+  <nav class="btns" aria-label="Farm controls">
+    <button class="hb wood" id="bTravel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg><span>Map</span></button>
+    <button class="hb wood" id="bView"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/></svg><span id="bViewT">First person</span></button>
+    <button class="hb wood" id="bSound" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path id="sWave" d="M16.5 8.5a5 5 0 0 1 0 7" opacity=".35"/></svg><span id="bSoundT">Sound off</span></button>
+    <button class="hb wood" id="bPaper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6Z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg><span>Resume</span></button>
+  </nav>
+  <div id="travel" hidden></div>
+  <button id="prompt" class="wood" hidden></button>
+</div>
+
+<canvas id="mini" width="300" height="300" hidden aria-label="Farm map. Click a marker to travel there."></canvas>
+<div id="hint" hidden><b>WASD</b> or arrows to walk · <b>Shift</b> to run · <b>Space</b> to hop · drag to look · <b>E</b> to open a pen · <b>V</b> to switch view · click an animal to say hi</div>
+<div id="joy" aria-hidden="true"><div id="knob"></div></div>
+<div id="fade"></div>
+<div id="banner" hidden aria-live="polite"><small>Mission complete</small><b id="bnT"></b><span id="bnS"></span></div>
+<button id="wp" hidden aria-label="Fast travel to the next mission"><span id="wpT"></span><i id="wpA"></i></button>
+<div id="toast" class="wood" hidden></div>
+
+<style>
+#panel{position:fixed;z-index:7;top:76px;right:16px;bottom:16px;width:min(470px,calc(100vw - 32px));display:flex;flex-direction:column;background:var(--paper);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.5);overflow:hidden;animation:slide .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes slide{from{transform:translateX(30px);opacity:0}}
+#panel>header{position:relative;padding:22px 66px 18px 24px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#fff,var(--paper))}
+#panel>header::before{content:"";position:absolute;left:24px;top:0;width:48px;height:4px;border-radius:0 0 4px 4px;background:var(--pc,var(--gold))}
+#panel small{display:block;font-weight:700;font-size:13px;color:var(--pc,var(--muted))}
+#panel h2{font-size:clamp(30px,5vw,40px);font-weight:600;margin-top:4px}
+#pClose{position:absolute;top:16px;right:16px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:24px;line-height:1;z-index:1}
+#pClose:hover{background:var(--paper2)}
+#pBody{flex:1;overflow-y:auto;padding:20px 24px 8px;overscroll-behavior:contain}
+#pFoot{padding:14px 24px 18px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;background:#fff}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);transition:transform .15s,background .15s}
+.btn:hover{background:var(--paper2)}
+.btn.go{background:var(--ink);border-color:var(--ink);color:#fff}.btn.go:hover{background:#3a3124}
+.lead{font:400 19px/1.5 Fraunces,Georgia,serif;margin:0 0 16px;color:#3a3226}
+.card{position:relative;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px 14px;margin:0 0 14px;box-shadow:0 1px 0 rgba(0,0,0,.02)}
+.card h3{font-size:21px;color:var(--ink);padding-right:28px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13.5px;color:var(--muted);font-weight:600;margin:6px 0 10px}
+.meta .co{color:var(--pc,var(--red));font-weight:700}
+.card ul{margin:0;padding-left:18px}
+.card li{margin:0 0 8px;font-size:15px}
+.card li::marker{color:var(--pc,var(--gold))}
+.card b{font-weight:700;background:linear-gradient(transparent 62%,rgba(217,174,85,.35) 62%)}
+.egg{position:absolute;top:14px;right:14px;width:18px;height:24px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:0 0 14px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.stat .disp{font-size:28px;color:var(--pc,var(--ink));display:block}
+.stat span{font-size:12.5px;font-weight:600;color:var(--muted);line-height:1.35;display:block;margin-top:4px}
+.tags{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 2px;padding:0;list-style:none}
+.tags li{background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13.5px;font-weight:600;margin:0}
+.legend{list-style:none;padding:0;margin:0 0 6px;display:grid;gap:8px}
+.legend li{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:9px 10px 9px 14px}
+.legend i{width:9px;height:9px;border-radius:50%;flex:none}
+.legend span{flex:1;line-height:1.3;font-weight:700}.legend small{display:block;color:var(--muted);font-weight:500}
+.legend .btn{min-height:38px;padding:0 14px}
+.contact{display:grid;gap:10px}
+.contact .card{margin:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.contact .card span{flex:1 1 180px;overflow-wrap:anywhere;font-weight:600}
+.contact small{display:block;color:var(--muted);font-weight:600;font-size:12.5px}
+.note{font-size:14px;color:var(--muted);margin:6px 0 12px}
+@media (max-width:700px){
+ #panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:76vh;animation-name:up}
+ @keyframes up{from{transform:translateY(30px);opacity:0}}
+}
+</style>
+<aside id="panel" hidden role="dialog" aria-labelledby="pTitle">
+  <header><small id="pKick"></small><h2 id="pTitle"></h2><button id="pClose" aria-label="Close panel">×</button></header>
+  <div id="pBody"></div>
+  <footer id="pFoot"></footer>
+</aside>
+
+<style>
+#paper{position:fixed;inset:0;z-index:10;overflow-y:auto;background:rgba(30,26,20,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);padding:clamp(12px,4vw,48px) 12px}
+.sheet{max-width:840px;margin:0 auto;background:var(--paper);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.35);padding:clamp(22px,4.5vw,52px)}
+.sheet>header{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--ink);padding-bottom:18px;margin-bottom:8px}
+.sheet h1{font-size:clamp(36px,6vw,54px);font-weight:500}
+.sheet .links{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14.5px;margin-top:8px}
+.sheet h2{font-size:26px;font-weight:500;margin:30px 0 12px;display:flex;align-items:center;gap:12px}
+.sheet h2 i{width:9px;height:9px;border-radius:50%}
+.sheet .card{--pc:var(--red)}
+</style>
+<div id="paper" hidden role="dialog" aria-label="Resume">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<style>
+#letter{position:fixed;inset:0;z-index:11;display:grid;place-items:center;padding:16px;background:rgba(20,16,10,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#letter>*{grid-area:1/1}
+.env{width:min(340px,80vw);aspect-ratio:3/2;background:linear-gradient(160deg,#ddb67e,#c4955a);border-radius:10px;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.4);opacity:0;perspective:700px;pointer-events:none}
+.env::before{content:"";position:absolute;inset:0;border-radius:10px;background:linear-gradient(to top right,transparent 49.6%,rgba(0,0,0,.1) 50%,transparent 50.6%),linear-gradient(to top left,transparent 49.6%,rgba(0,0,0,.1) 50%,transparent 50.6%)}
+.flap{position:absolute;left:0;right:0;top:0;height:58%;background:#cfa46a;clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;z-index:1}
+.seal{position:absolute;left:50%;top:58%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e25d4c,#a1281e);color:#ffe9d6;display:grid;place-items:center;font:600 26px Fraunces,Georgia,serif;z-index:2;box-shadow:0 3px 6px rgba(0,0,0,.3)}
+.lpaper{position:relative;width:min(640px,100%);max-height:calc(100vh - 32px);overflow-y:auto;background:#fbf7ee;border-radius:6px;box-shadow:0 40px 90px rgba(0,0,0,.5);padding:clamp(24px,5.5vw,56px);font:400 18px/1.65 Fraunces,Georgia,serif;color:#2a241b;opacity:0;transform-origin:top center}
+.play .env{animation:envIn .5s cubic-bezier(.2,.9,.3,1.2) forwards,envOut .45s ease-in 1.25s forwards}
+.play .flap{animation:flap .5s ease-in-out .55s forwards}
+.play .seal{animation:sealPop .3s ease-in .4s forwards}
+.play .lpaper{animation:unfold .8s cubic-bezier(.2,.8,.3,1) 1.35s forwards}
+.play .stamp{animation:stamp .4s cubic-bezier(.3,1.6,.5,1) 2.3s both}
+@keyframes envIn{from{opacity:0;transform:translateY(-70px) rotate(-6deg) scale(.8)}to{opacity:1;transform:none}}
+@keyframes envOut{from{opacity:1}to{opacity:0;transform:translateY(130px) scale(.9)}}
+@keyframes flap{to{transform:rotateX(180deg)}}
+@keyframes sealPop{to{transform:scale(0);opacity:0}}
+@keyframes unfold{0%{opacity:0;transform:perspective(900px) rotateX(-70deg) translateY(40px) scale(.92)}100%{opacity:1;transform:none}}
+@keyframes stamp{0%{opacity:0;transform:rotate(-14deg) scale(3)}100%{opacity:.92;transform:rotate(-14deg) scale(1)}}
+.stamp{position:absolute;top:26px;right:24px;font:600 26px/1 Fraunces,Georgia,serif;letter-spacing:.06em;text-transform:uppercase;color:#c2402c;border:4px double #c2402c;border-radius:10px;padding:8px 12px;transform:rotate(-14deg);opacity:.92;background:rgba(255,250,240,.6)}
+.ldate{color:var(--muted);font:600 13px Manrope,sans-serif;margin-top:0}
+.lpaper ul{padding-left:20px}.lpaper li{margin-bottom:9px}
+.hl{background:linear-gradient(transparent 55%,rgba(242,182,50,.65) 55%);font-size:21px}
+.sign{font:600 46px/1 Caveat,cursive;color:#1d3f8a;margin:20px 0 4px}
+.lsub{margin:0;color:var(--muted);font:600 13px Manrope,sans-serif}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 12px}
+.lstat{font:700 13px Manrope,sans-serif;color:var(--green);margin:6px 0 14px}
+.lpaper .btn,.lpaper .note{font-family:Manrope,sans-serif}
+@media (prefers-reduced-motion:reduce){.lpaper{opacity:1}.env{display:none}.stamp{opacity:.92}}
+@media (max-width:520px){.stamp{position:static;display:inline-block;margin-bottom:12px;font-size:24px}}
+</style>
+<div id="letter" hidden role="dialog" aria-modal="true" aria-label="A letter from Prashil">
+  <div class="env" aria-hidden="true"><div class="flap"></div><div class="seal">P</div></div>
+  <article class="lpaper" id="lPaper">
+    <div class="stamp" aria-hidden="true">Hire me</div>
+    <p class="ldate">Bangkok · <span id="lDate"></span></p>
+    <p>Dear hiring team,</p>
+    <p>You just walked my whole farm, so we've already spent a few minutes together. Here's what you found along the way:</p>
+    <ul>
+      <li><b>Chicken coop:</b> three internships at Agoda, Coda Payments and TradeWind.</li>
+      <li><b>Cow pasture:</b> IntelliEXO, built with NVIDIA's AI Technology Center.</li>
+      <li><b>Sugarcane field:</b> AuraFarm, winner of the Hult Prize at Chula.</li>
+      <li><b>Sheep pen:</b> a full-stack and AI toolkit, from FastAPI to LangChain.</li>
+      <li><b>Pig pen:</b> B.Eng. ICE at Chulalongkorn on a full scholarship.</li>
+    </ul>
+    <p>I like owning things end to end, from the API to the pipeline to the pitch, and I'd love to bring that to your team.</p>
+    <p>So, one small request from the farm: <b class="hl">hire me.</b></p>
+    <p class="sign">Prashil Shrestha</p>
+    <p class="lsub">B.Eng. ICE, Chulalongkorn University · Co-founder, AuraFarm</p>
+    <div class="cta">
+      <a class="btn go" href="mailto:prashustha7@gmail.com">Email me</a>
+      <button class="btn" data-copy="prashustha7@gmail.com">Copy email</button>
+      <a class="btn" href="https://linkedin.com/in/prashil-shrestha" target="_blank" rel="noopener">LinkedIn</a>
+      <a class="btn" href="https://github.com/rampamm" target="_blank" rel="noopener">GitHub</a>
+      <button class="btn" data-resume>Full resume</button>
+    </div>
+    <p class="note" style="margin:0">prashustha7@gmail.com</p>
+    <p class="lstat" id="lStat"></p>
+    <button class="btn" id="lClose">Back to the farm</button>
+  </article>
+</div>
+
+<style>
+#intro{position:fixed;inset:0;z-index:9;display:flex;align-items:flex-end;padding:clamp(20px,5vw,64px);background:linear-gradient(180deg,rgba(10,10,8,.0) 30%,rgba(10,10,8,.55) 75%,rgba(10,10,8,.72)),linear-gradient(90deg,rgba(10,10,8,.45),rgba(10,10,8,0) 60%);transition:opacity .9s;color:var(--txt)}
+#intro.out{opacity:0;pointer-events:none}
+.icard{width:min(640px,100%);animation:pop 1.2s cubic-bezier(.2,.8,.2,1)}
+@keyframes pop{from{transform:translateY(24px);opacity:0}}
+.icard .badge{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:13px;color:var(--gold);letter-spacing:.02em;margin-bottom:14px;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0}
+.icard .badge::before{content:"";width:34px;height:1px;background:var(--gold)}
+.icard h1{font-size:clamp(46px,9vw,96px);font-weight:500;letter-spacing:-.03em;line-height:.95;text-shadow:0 4px 40px rgba(0,0,0,.35)}
+.icard p{margin:18px 0 0;font-size:17px;line-height:1.6;max-width:560px;color:rgba(248,241,227,.9)}
+.icard .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:26px}
+#go{font:600 17px Manrope,sans-serif;min-height:54px;padding:0 28px;border-radius:999px;background:var(--gold);border:0;color:#1d150a;box-shadow:0 10px 30px rgba(217,174,85,.35);transition:transform .2s}
+#go:hover:not(:disabled){transform:translateY(-2px)}
+#go:disabled{opacity:.75;cursor:wait}
+#tour{min-height:54px;padding:0 22px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);color:var(--txt);font-weight:600;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#tour:disabled{opacity:.5}
+#skip{background:none;border:0;text-decoration:underline;text-underline-offset:4px;font-weight:600;color:rgba(248,241,227,.85);min-height:44px;padding:0 6px}
+.keys{font-size:13px!important;color:rgba(248,241,227,.65)!important;margin-top:14px!important}
+.ipens{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:20px;font-size:13.5px;font-weight:600;color:rgba(248,241,227,.85)}
+.ipens div{display:flex;align-items:center;gap:8px}
+.ipens i{width:7px;height:7px;border-radius:50%;flex:none}
+#iload{font-size:13px;color:var(--gold);margin-top:10px;min-height:20px;font-weight:600}
+@media (max-width:700px){#intro{background:linear-gradient(180deg,rgba(10,10,8,.2),rgba(10,10,8,.62) 35%,rgba(10,10,8,.8))}}
+</style>
+<div id="intro">
+  <div class="icard">
+    <span class="badge">A resume you can walk through</span>
+    <h1>Prashil's Farm</h1>
+    <p>I'm Prashil, an engineering student at Chulalongkorn University and co-founder of AuraFarm. My startup grows things, so my resume does too. Six missions, six pens, one chapter in each. Finish them all and there's a reward waiting on the plaza.</p>
+    <div class="ipens" id="ipens"></div>
+    <div class="row">
+      <button id="go" disabled>Loading the farm…</button>
+      <button id="tour" disabled>Fast-travel tour</button>
+      <button id="skip">Just the resume</button>
+    </div>
+    <div id="iload" aria-live="polite">Preparing the world…</div>
+    <p class="keys" id="ikeys">WASD or arrows to walk · drag to look around · E to open a pen</p>
+  </div>
+</div>
+
+<script>
+{
+const STATIONS=[
+ {id:'welcome',name:'Welcome sign',sub:'Start here',color:'#c9a14a'},
+ {id:'chickens',name:'Chicken Coop',sub:'Experience',color:'#d0841a'},
+ {id:'cows',name:'Cow Pasture',sub:'Projects',color:'#3f78b8'},
+ {id:'cane',name:'Sugarcane Field',sub:'AuraFarm & Hult Prize',color:'#3f8f2a'},
+ {id:'sheep',name:'Sheep Pen',sub:'Technical skills',color:'#6f8da6'},
+ {id:'pigs',name:'Pig Pen',sub:'Education',color:'#c9607a'},
+ {id:'mail',name:'Mailbox',sub:'Contact',color:'#a8321f'}
+];
+const PENS=STATIONS.filter(s=>s.id!=='welcome');
+const EGG='<svg viewBox="0 0 22 28" aria-hidden="true"><ellipse cx="11" cy="15.5" rx="9.5" ry="11.5" fill="CL" stroke="SK" stroke-width="2"/><ellipse cx="7.5" cy="10.5" rx="2.4" ry="3.6" fill="#fff" opacity=".55"/></svg>';
+const egg=(on)=>EGG.replace('CL',on?'#f6c12f':'#fbf3df').replace('SK',on?'#a9760c':'#cdbb94');
+
+const XP=[
+ {role:'Supply Full-Stack Intern (Hybrid)',co:'Agoda',when:'May 2026 – Jul 2026',where:'Bangkok, TH',pts:[
+  'Engineered end-to-end GitLab CI/CD pipeline jobs to generate, package, and publish <b>Kotlin and C# API client libraries</b> from OpenAPI specifications, enabling teams to consume API services out-of-the-box.',
+  'Redesigned project scaffolding by replacing CLI-based generation with Copier templates, cutting a <b>4-step manual setup into a single command</b>, making the Kotlin framework easier for future engineers to maintain and extend.',
+  'Introduced <b>OpenTelemetry (OTEL)</b> observability to the template, performing span enrichment with Agoda-specific business attributes to enable rich, contextual metrics for scaffolded projects.',
+  'Authored developer documentation for project generation, database migrations, and local development workflows, accelerating onboarding across the open-source template ecosystem.']},
+ {role:'AI Platform Full-Stack Intern (Hybrid)',co:'Coda Payments',when:'Feb 2026 – Apr 2026',where:'Bangkok, TH',pts:[
+  'Led end-to-end production migration to <b>LangChain v1</b>, enabling dynamic schema support and backward compatibility via a custom Deno runtime patch and JSON normalization layer.',
+  'Delivered a <b>zero-downtime database migration</b> through phased rollout, retiring workarounds without production impact.',
+  'Architected and launched a full-stack <b>image generation system</b> with prompt versioning, model configuration, and persistent storage, adopted by other teams across chat workflows.',
+  'Drove cross-team AI improvements by scaling font detection (<b>50 → 1.9k+</b>), reducing hallucinations, and validating new features through prototyping to inform product decisions.']},
+ {role:'Full-Stack Developer Intern (Remote, Part-Time)',co:'TradeWind & Technologies',when:'Jun 2025 – Aug 2025',where:'Singapore',pts:[
+  'Built a <b>voice-first accessibility app</b> for visually impaired users on LINE, integrating Google Cloud Speech-to-Text and Text-to-Speech APIs for real-time speech round-trips through a Flask backend.',
+  'Deployed the Flask service on <b>Google Cloud Run</b> with LINE Messaging API SDK, leveraging HMAC-SHA256 webhook signature validation for secure message routing and audio response delivery.']}
+];
+const PROJ={role:'IntelliEXO',co:'Senior Project with NVIDIA AI Technology Center (NVAITC)',when:'Aug 2026 – Present',where:'Bangkok, TH',pts:[
+ 'Engineered the platform\'s <b>API gateway</b> with FastAPI, PostgreSQL, Redis, and RustFS that handles job queuing for GPU-based LLM workers, real-time progress streaming over SSE, and artifact downloads through presigned URLs.',
+ 'Built <b>fault tolerance for long-running GPU jobs</b> using worker heartbeats, a reaper for dead jobs, and a distributed GPU lock with a renewable lease that keeps one job on the GPU at a time.',
+ 'Automated a 2-thread parallel Python workflow that dispatches claim batches over SSH/SCP to a remote VM-hosted OpenClaw agent, turning a manual process into <b>unattended overnight runs</b> across 1,000+ claims and 26 papers scored by an LLM-as-a-Judge engine.']};
+const LEAD={role:'Co-Founder',co:'AuraFarm',when:'Nov 2026 – Present',where:'Bangkok, TH',pts:[
+ 'Solo pitcher for a 3-person team; <b>won the Hult Prize at Chula 2027</b> and <b>฿50,000 in funding</b> for OyOS, an Agentic Irrigation system for Thai sugarcane growers; advancing to the national round.',
+ 'Interviewed a sugarcane farm owner to validate the problem; building traction through new customer interviews.']};
+const EDU={school:'Chulalongkorn University',deg:'B.Eng. in Information and Communication Engineering (ICE)',sch:'ISE Full Scholarship 2023–2027',when:'Expected Jul 2027',where:'Bangkok, TH',course:['Natural Language Processing','Data Science','Artificial Intelligence','Data Structures & Algorithms','Application Development']};
+const SKILLS=[
+ ['Languages',['Python','TypeScript','JavaScript','Java','Kotlin','C#']],
+ ['Backend',['FastAPI','Flask','Hono','Next.js','Pydantic','SSE']],
+ ['AI / ML',['PyTorch','Hugging Face Transformers','LangChain','OpenAI API','Gemini API','LLM-as-a-Judge']],
+ ['Cloud & DevOps',['Google Cloud Run','Firebase','GitHub Actions','RustFS (S3)','TeamCity','Grafana','OpenTelemetry (OTEL)']],
+ ['Frontend',['React','React Native','Next.js','Vue']],
+ ['Build & runtimes',['Vite','Deno','Bun','Docker','Copier']],
+ ['Databases',['PostgreSQL','Redis','MongoDB','SQLAlchemy','Alembic']],
+ ['Tools',['Git','GitHub','GitLab CI/CD','Bitbucket','Jira','Confluence','OpenAPI','pytest']]
+];
+const LINKS={email:'prashustha7@gmail.com',li:'https://linkedin.com/in/prashil-shrestha',gh:'https://github.com/rampamm'};
+
+const card=(e,i)=>`<article class="card">${i!=null?`<span class="egg">${egg(true)}</span>`:''}<h3>${e.role}</h3><div class="meta"><span class="co">${e.co}</span><span>${e.when}</span><span>${e.where}</span></div><ul>${e.pts.map(p=>`<li>${p}</li>`).join('')}</ul></article>`;
+const stats=a=>`<div class="stats">${a.map(([n,l])=>`<div class="stat"><b class="disp">${n}</b><span>${l}</span></div>`).join('')}</div>`;
+const skillsHTML=()=>SKILLS.map(([g,t])=>`<div class="card"><h3>${g}</h3><ul class="tags">${t.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
+const eduHTML=()=>`<article class="card"><h3>${EDU.school}</h3><div class="meta"><span class="co">${EDU.deg}</span><span>${EDU.when}</span><span>${EDU.where}</span></div><p style="margin:0 0 8px"><b>${EDU.sch}</b></p><strong style="font-size:14px">Coursework</strong><ul class="tags">${EDU.course.map(x=>`<li>${x}</li>`).join('')}</ul></article>`;
+const contactHTML=()=>`<div class="contact">
+ <div class="card"><span><small>Email</small>${LINKS.email}</span><a class="btn" href="mailto:${LINKS.email}">Write</a><button class="btn" data-copy="${LINKS.email}">Copy</button></div>
+ <div class="card"><span><small>LinkedIn</small>linkedin.com/in/prashil-shrestha</span><a class="btn" href="${LINKS.li}" target="_blank" rel="noopener">Open</a></div>
+ <div class="card"><span><small>GitHub</small>github.com/rampamm</span><a class="btn" href="${LINKS.gh}" target="_blank" rel="noopener">Open</a></div></div>`;
+
+const CONTENT={
+ welcome:()=>`<p class="lead">Hi, I'm <b>Prashil Shrestha</b>: a B.Eng. ICE student at Chulalongkorn University who builds full-stack and AI systems, and co-founder of AuraFarm.</p>
+  <p class="note">Each pen holds one part of my resume. Open all six to collect every golden egg, or jump straight to one:</p>
+  <ul class="legend">${PENS.map(s=>`<li><i style="background:${s.color}"></i><span>${s.name}<small>${s.sub}</small></span><button class="btn" data-go="${s.id}">Go</button></li>`).join('')}</ul>`,
+ chickens:()=>`<p class="lead">Three internships, three nests. Every egg here hatched into something shipped.</p>${XP.map(card).join('')}`,
+ cows:()=>`<p class="lead">The cows do the heavy lifting on this farm, like GPUs do for this project.</p>${stats([['1,000+','claims processed in unattended overnight runs'],['26','papers scored by an LLM-as-a-Judge engine'],['1','job on the GPU at a time, kept by a leased lock']])}${card(PROJ)}`,
+ cane:()=>`<p class="lead">This sugarcane is why the farm exists. AuraFarm is building OyOS, an agentic irrigation system for Thai sugarcane growers. Those sprinklers are a nod to it.</p>${stats([['Winner','Hult Prize at Chula 2027'],['฿50,000','in funding for OyOS'],['Next','the national round']])}${card(LEAD)}`,
+ sheep:()=>`<p class="lead">Every sheep is wearing a different stack. Here's the full flock.</p>${skillsHTML()}`,
+ pigs:()=>`<p class="lead">Pigs are famously smart, so they look after the schooling.</p>${eduHTML()}`,
+ mail:()=>`<p class="lead">Thanks for walking the farm. The mailbox is always open.</p>${contactHTML()}`
+};
+
+const $=s=>document.querySelector(s);
+const seen=new Set();
+let current=null,giftDone=false,clearTime=null;
+const MISSIONS=[
+ {id:'chickens',t:'Gather the eggs',o:'Head to the Chicken Coop'},
+ {id:'cows',t:'Check on the herd',o:'Head to the Cow Pasture'},
+ {id:'pigs',t:'Meet the smartest animals',o:'Head to the Pig Pen'},
+ {id:'sheep',t:'Count the flock',o:'Head to the Sheep Pen'},
+ {id:'cane',t:'Inspect the irrigation',o:'Head to the Sugarcane Field'},
+ {id:'mail',t:'Check the mail',o:'Head to the Mailbox by the house'},
+ {id:'gift',t:'Open your reward',o:'A gift just landed on the plaza'}];
+const nameOf=id=>id==='gift'?'Gift box':(STATIONS.find(s=>s.id===id)||{}).name;
+function nextMission(){const m=MISSIONS.find(m=>m.id!=='gift'&&!seen.has(m.id));return m?m.id:giftDone?null:'gift'}
+const toastEl=$('#toast');let toastT;
+function toast(msg,ms=3200){toastEl.textContent=msg;toastEl.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>toastEl.hidden=true,ms)}
+function renderQuest(){const n=nextMission(),m=MISSIONS.find(x=>x.id===n),done=seen.size+(giftDone?1:0);
+ $('#qCount').textContent=`${done} / ${MISSIONS.length} missions`;$('#qTitle').textContent=m?m.t:'Farm complete!';$('#qObj').textContent=m?m.o:'Tap to read my letter again'}
+function renderEggs(){$('#eggrow').innerHTML=PENS.map(s=>egg(seen.has(s.id))).join('');
+ document.querySelectorAll('.lbl').forEach(l=>l.classList.toggle('seen',seen.has(l.dataset.id)));renderTravel();renderQuest()}
+function renderTravel(){$('#travel').innerHTML=STATIONS.map(s=>`<button data-go="${s.id}"><i style="background:${s.color}"></i><span>${s.name}<small>${s.sub}</small></span>${seen.has(s.id)?'<em class="done">Visited</em>':''}</button>`).join('')
+ +(seen.size===PENS.length?`<button data-go="gift"><i style="background:#f6c12f"></i><span>Gift box<small>Your reward on the plaza</small></span>${giftDone?'<em class="done">Opened</em>':''}</button>`:'')
+ +`<button data-letter><i style="background:#c2402c"></i><span>Skip to my letter<small>For recruiters in a hurry</small></span></button>`}
+function open(id){
+ if(id==='gift'){go('gift');return}
+ const s=STATIONS.find(x=>x.id===id);if(!s)return;current=id;
+ const p=$('#panel');p.style.setProperty('--pc',s.color);
+ $('#pKick').textContent=s.name;$('#pTitle').textContent=s.id==='welcome'?"Prashil's Farm":s.sub;
+ $('#pBody').innerHTML=CONTENT[id]();$('#pBody').scrollTop=0;
+ let first=false;if(id!=='welcome'&&!seen.has(id)){seen.add(id);first=true}
+ const n=nextMission();
+ $('#pFoot').innerHTML=(n?`<button class="btn go" data-go="${n}">${n==='gift'?'Open your reward on the plaza':'Next mission: '+nameOf(n)} →</button>`:`<button class="btn go" data-letter>Read my letter again</button>`)+`<button class="btn" data-close>Keep exploring</button>`;
+ p.hidden=false;document.body.classList.add('pOpen');
+ if(first){renderEggs();window.FARM&&FARM.collect(id);missionDone(id);
+  if(seen.size===PENS.length){window.FARM&&FARM.unlockGift();renderTravel();setTimeout(()=>toast('All six golden eggs! A gift just landed on the plaza. Follow the golden beacon.'+(window.FARM&&!FARM.soundOn()?' Tip: turn the sound on for this one.':''),6500),2800)}}
+}
+let bnTimer;
+function missionDone(id){const m=MISSIONS.find(x=>x.id===id),b=$('#banner');
+ $('#bnT').textContent=id==='gift'?'Farm complete!':m?m.t:nameOf(id);$('#bnS').textContent=id==='gift'?`All ${MISSIONS.length} missions done`:`+1 golden egg · ${seen.size} of ${PENS.length}`;
+ b.hidden=false;b.classList.remove('play');void b.offsetWidth;b.classList.add('play');clearTimeout(bnTimer);bnTimer=setTimeout(()=>b.hidden=true,2900);
+ const from=window.FARM&&FARM.screenPos(id),idx=PENS.findIndex(s=>s.id===id),to=$('#eggrow').children[idx];
+ if(from&&to&&!$('#hud').hidden){const r=to.getBoundingClientRect(),e=document.createElement('div');e.className='flyegg';e.innerHTML=egg(true);
+  e.style.transform=`translate(${from.x}px,${from.y}px) scale(2.4)`;document.body.append(e);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{e.style.transform=`translate(${r.left+r.width/2+11}px,${r.top+r.height/2+14}px) scale(.8)`}));
+  setTimeout(()=>{e.remove();to.classList.add('pulse')},1000)}}
+function showLetter(sec){if(sec!=null&&clearTime==null)clearTime=sec;
+ const L=$('#letter');$('#lDate').textContent=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+ $('#lStat').textContent=clearTime!=null?`Farm cleared in ${Math.floor(clearTime/60)}m ${String(clearTime%60).padStart(2,'0')}s · ${seen.size} of ${PENS.length} golden eggs`:'You skipped ahead. The farm is still there whenever you want to explore it.';
+ close();$('#travel').hidden=true;$('#paper').hidden=true;L.hidden=false;L.classList.remove('play');void L.offsetWidth;L.classList.add('play');$('#lPaper').scrollTop=0;
+ setTimeout(()=>$('#lClose').focus({preventScroll:true}),2100)}
+function closeLetter(){$('#letter').hidden=true;window.FARM&&FARM.focus()}
+function close(){$('#panel').hidden=true;document.body.classList.remove('pOpen');current=null;window.FARM&&FARM.focus()}
+function go(id){if(!id)return;close();$('#letter').hidden=true;$('#travel').hidden=true;$('#bTravel').setAttribute('aria-expanded','false');$('#paper').hidden=true;if(window.FARM&&FARM.ok&&FARM.started())FARM.travel(id);else if(id!=='gift')open(id)}
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go);return}
+ if(e.target.closest('[data-letter]')){e.preventDefault();showLetter(null);return}
+ if(e.target.closest('[data-resume]')){$('#letter').hidden=true;$('#paper').hidden=false;$('#paper').scrollTop=0;return}
+ if(e.target.closest('[data-close]')){close();return}
+ const c=e.target.closest('[data-copy]');if(c){navigator.clipboard?.writeText(c.dataset.copy).then(()=>{c.textContent='Copied'},()=>{c.textContent='Select the address to copy'})}
+});
+$('#pClose').onclick=close;$('#lClose').onclick=closeLetter;
+$('#quest').onclick=()=>{const n=nextMission();n?go(n):showLetter(null)};
+$('#wp').onclick=()=>go(nextMission());
+$('#bTravel').onclick=()=>{const t=$('#travel');t.hidden=!t.hidden;$('#bTravel').setAttribute('aria-expanded',String(!t.hidden))};
+$('#bPaper').onclick=()=>{$('#paper').hidden=false;$('#paper').scrollTop=0};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#letter').hidden)closeLetter();else if(!$('#paper').hidden)$('#paper').hidden=true;else if(!$('#travel').hidden)$('#travel').hidden=true;else close()}});
+
+// classic resume sheet
+const H=(s,t)=>`<h2><i style="background:${s}"></i>${t}</h2>`;
+$('#sheet').innerHTML=`<header><div><h1>Prashil Shrestha</h1><div class="links"><span>Bangkok, TH</span><a href="mailto:${LINKS.email}">${LINKS.email}</a><a href="${LINKS.li}" target="_blank" rel="noopener">linkedin.com/in/prashil-shrestha</a><a href="${LINKS.gh}" target="_blank" rel="noopener">github.com/rampamm</a></div></div><button class="btn go" id="backFarm">Back to the farm</button></header>
+ ${H('#d98a12','Experience')}${XP.map(e=>card(e)).join('')}
+ ${H('#2f6fb5','Projects')}${card(PROJ)}
+ ${H('#3f8f2a','Leadership & awards')}${card(LEAD)}
+ ${H('#d1617a','Education')}${eduHTML()}
+ ${H('#5d7f99','Technical skills')}<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))">${SKILLS.map(([g,t])=>`<div class="stat"><b style="font-size:15px">${g}</b><span style="color:var(--ink);font-size:14px">${t.join(', ')}</span></div>`).join('')}</div>`;
+$('#backFarm').onclick=()=>{$('#paper').hidden=true;if(!$('#intro').classList.contains('out')&&window.FARM&&FARM.ok)$('#go').click()};
+$('#skip').onclick=()=>{$('#paper').hidden=false};
+$('#tour').onclick=()=>{$('#go').click();setTimeout(()=>go(nextMission()),2500)};
+$('#ipens').innerHTML=PENS.map(s=>`<div><i style="background:${s.color}"></i>${s.name} · ${s.sub}</div>`).join('');
+
+window.UI={STATIONS,open,close,go,toast,isOpen:()=>current,nextMission,nameOf,showLetter,missionDone,
+ giftOpened(){giftDone=true;renderQuest();renderTravel();missionDone('gift')},
+ lines:{
+  chickens:['Bawk! 4-step setup, now 1 command.','Kotlin + C# clients, fresh from OpenAPI.','Font detection: 50 → 1.9k+','Zero-downtime migration. Bawk.','Spans enriched with OTEL!'],
+  cows:['Moo. One job on the GPU at a time.','1,000+ claims scored overnight.','FastAPI · Redis · PostgreSQL · RustFS','Heartbeats keep the herd alive.'],
+  sheep:['Baa. Python, TypeScript, Kotlin, C#…','LangChain, PyTorch, Hugging Face.','Grafana + OpenTelemetry.','React, Next.js, Vue. Baa!'],
+  pigs:['Oink! Chula ICE, class of 2027.','Full ISE scholarship.','NLP, Data Science, AI.'],
+  cane:['Hult Prize at Chula: won!','฿50,000 to grow OyOS.','Next stop: the national round.'],
+  ducks:['Quack. The mailbox is by the house.','Quack! Have you found all six eggs?']
+ },
+ ready(){const b=$('#go');b.disabled=false;b.textContent='Begin the missions';$('#tour').disabled=false;$('#iload').textContent=''},
+ loading(m){$('#iload').textContent=m},
+ fail(){const b=$('#go');b.textContent='3D not supported here';$('#iload').textContent='';$('#tour').hidden=true;$('#ikeys').textContent='Your browser could not start the 3D farm. The resume view has everything.';$('#paper').hidden=false}
+};
+renderEggs();
+$('#go').onclick=()=>{if(!window.FARM||!FARM.ok)return;$('#intro').classList.add('out');setTimeout(()=>$('#intro').hidden=true,650);
+ document.body.classList.add('playing');$('#hud').hidden=false;$('#mini').hidden=false;$('#hint').hidden=false;FARM.start();setTimeout(()=>{if(!$('#hint').hidden)$('#hint').style.opacity=.75},9000)};
+if(matchMedia('(pointer:coarse)').matches){document.body.classList.add('touch');$('#ikeys').textContent='Use the joystick to walk · drag to look around · tap a pen sign or an animal'}
+}
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
