@@ -668,7 +668,7 @@ plantGrass();
 const AU = { ctx: null, on: false, out: null, bus: null, wind: null };
 function audioInit() {
   if (AU.ctx) return AU.ctx; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-  const c = AU.ctx = new AC(); buildBus(c); return c;
+  const c = AU.ctx = new AC(); buildBus(c); loadSamples(c); return c;
 }
 function buildBus(c) {
   const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(c.destination);
@@ -762,7 +762,17 @@ const SOUNDS = {
 function noiseHit(vol, dur, freq, when = 0) { const c = AU.ctx, t = c.currentTime + when, s = c.createBufferSource(); s.buffer = AU.noise;
   const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
   s.connect(f); f.connect(g); g.connect(AU.bus); s.start(t, Math.random()); s.stop(t + dur + .05); }
-function snd(k, v = 1) { if (AU.on && AU.ctx && SOUNDS[k] && v > .02) SOUNDS[k](v); }
+// recorded animal calls: [file, [[start, length] ...]] (cow has four separate moos)
+const SAMPLES = { cow: ['cow.mp3', [[.72, 1.4], [2.48, 1.5], [4.22, 1.22], [5.84, 1.75]]], chicken: ['chicken.mp3', [[.08, .76]]], sheep: ['sheep.mp3', [[.08, 1.25]]], pig: ['pig.mp3', [[0, .42]]] };
+const SAMPLED = { moo: ['cow', 1], mooCalf: ['cow', 1.3], baa: ['sheep', 1], baaLamb: ['sheep', 1.3], cluck: ['chicken', 1], oink: ['pig', 1], squeal: ['pig', 1.45] };
+const BUF = window.__samples = {};
+function loadSamples(c) { for (const [n, [url, segs]] of Object.entries(SAMPLES)) fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(a => c.decodeAudioData(a)).then(b => {
+  let pk = 1e-4; for (let ch = 0; ch < b.numberOfChannels; ch++) { const d = b.getChannelData(ch); for (const [s, l] of segs) for (let i = Math.floor(s * b.sampleRate), e = Math.min(d.length, Math.floor((s + l) * b.sampleRate)); i < e; i++) pk = Math.max(pk, Math.abs(d[i])); }
+  BUF[n] = { b, segs, gain: .7 / pk }; }).catch(() => {}); }
+function playSample(n, v, rate) { const S = BUF[n], c = AU.ctx, [s, l] = pick(S.segs), r = rate * R(.93, 1.07), src = c.createBufferSource(), g = c.createGain(), t = c.currentTime + .01;
+  src.buffer = S.b; src.playbackRate.value = r; g.gain.setValueAtTime(S.gain * v, t); g.gain.setValueAtTime(S.gain * v, t + l / r - .06); g.gain.linearRampToValueAtTime(0, t + l / r);
+  src.connect(g); g.connect(AU.out); src.start(t, s, l); src.stop(t + l / r + .05); }
+function snd(k, v = 1) { if (!AU.on || !AU.ctx || v <= .02) return; const m = SAMPLED[k]; if (m && BUF[m[0]]) playSample(m[0], v, m[1]); else if (SOUNDS[k]) SOUNDS[k](v); }
 window.__sndTest = async (k, sec = 2.5, withData = false) => { const c = new OfflineAudioContext(2, 44100 * sec, 44100), keep = { ...AU }; AU.ctx = c; buildBus(c); SOUNDS[k](1);
   const b = await c.startRendering(); Object.assign(AU, keep); const d = b.getChannelData(0); let pk = 0, rms = 0, bad = 0; for (const x of d) { if (!isFinite(x)) bad++; pk = Math.max(pk, Math.abs(x)); rms += x * x; }
   return { k, peak: +pk.toFixed(3), rms: +Math.sqrt(rms / d.length).toFixed(4), bad, data: withData ? Array.from(d) : null }; };
@@ -812,7 +822,7 @@ mini.addEventListener('click', e => { const r = mini.getBoundingClientRect(), x 
 
 /* ---------- input ---------- */
 const keys = {}; let camYaw = 0, camPitch = .42, camDist = isTouch ? 8.5 : 7.5, fp = false, fpPitch = -.05;
-let started = false, startT = 0, walkTo = null, nearId = null, openPos = null;
+let started = false, startT = 0, walkTo = null, nearId = null, openPos = null, lookAt = -9;
 const joy = { x: 0, y: 0, id: null };
 const inPanel = e => e.target && e.target.closest && e.target.closest('#panel,#paper,#travel,button,a');
 addEventListener('keydown', e => { if (!started || (UI.guideOpen && UI.guideOpen())) return; const k = e.key.toLowerCase();
@@ -834,7 +844,7 @@ let drag = null, hoverT = 0;
 canvas.addEventListener('pointerdown', e => { canvas.focus({ preventScroll: true }); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
 canvas.addEventListener('pointermove', e => {
   if (drag && drag.id === e.pointerId) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
-    if (started && drag.moved > 6) { if (drag.moved > 40) UI.drill && UI.drill('look'); camYaw -= dx * .0062; if (fp) fpPitch = clamp(fpPitch - dy * .005, -1.2, 1.2); else camPitch = clamp(camPitch + dy * .0045, .08, 1.25); } return; }
+    if (started && drag.moved > 6) { lookAt = clock; if (drag.moved > 40) UI.drill && UI.drill('look'); camYaw -= dx * .0062; if (fp) fpPitch = clamp(fpPitch - dy * .005, -1.2, 1.2); else camPitch = clamp(camPitch + dy * .0045, .08, 1.25); } return; }
   if (e.pointerType === 'mouse' && started && performance.now() - hoverT > 90) { hoverT = performance.now(); const h = hit(e); canvas.style.cursor = h && (h.object.userData.critter || h.object.userData.station) ? 'pointer' : 'grab'; } });
 canvas.addEventListener('pointerup', e => { if (!drag || drag.id !== e.pointerId) return; const m = drag.moved; drag = null; if (!started || m > 8) return;
   const h = hit(e, true); if (!h) return;
@@ -845,7 +855,7 @@ canvas.addEventListener('pointerup', e => { if (!drag || drag.id !== e.pointerId
 canvas.addEventListener('pointercancel', () => { drag = null; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (!started) return;
   const pad = !e.ctrlKey && e.deltaMode === 0 && (Math.abs(e.deltaX) > .5 || Math.abs(e.deltaY) < 40);
-  if (pad) { camYaw += e.deltaX * .0042; if (fp) fpPitch = clamp(fpPitch - e.deltaY * .003, -1.2, 1.2); else camPitch = clamp(camPitch + e.deltaY * .0028, .08, 1.25); UI.drill && UI.drill('look'); }
+  if (pad) { lookAt = clock; camYaw += e.deltaX * .0042; if (fp) fpPitch = clamp(fpPitch - e.deltaY * .003, -1.2, 1.2); else camPitch = clamp(camPitch + e.deltaY * .0028, .08, 1.25); UI.drill && UI.drill('look'); }
   else if (!fp) camDist = clamp(camDist * (1 + e.deltaY * (e.ctrlKey ? .01 : .0012)), 3.5, 18); }, { passive: false });
 { const J = $('#joy'), K = $('#knob');
   const upd = e => { const r = J.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const d = Math.hypot(dx, dy), R = r.width / 2 - 14;
@@ -1036,9 +1046,13 @@ function step(dt, t) {
   windU.value = t;
   // player
   if (started) {
-    let f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) + joy.y, r = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + joy.x;
-    const dX = -Math.sin(camYaw), dZ = -Math.cos(camYaw), rX = Math.cos(camYaw), rZ = -Math.sin(camYaw);
-    let mx_ = dX * f + rX * r, mz_ = dZ * f + rZ * r, mag = Math.hypot(mx_, mz_);
+    // keyboard: W/S move along the way the farmer faces, A/D turn him; the camera follows behind
+    const kf = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), kt = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
+    let mx_ = 0, mz_ = 0, mag = 0, steer = false;
+    if (kt) { P.face -= kt * dt * (kf ? 2.2 : 2.8); steer = true; UI.drill && UI.drill('turn'); }
+    if (kf) { mx_ = Math.sin(P.face) * kf; mz_ = Math.cos(P.face) * kf; mag = 1; steer = true; walkTo = null; }
+    else if (Math.abs(joy.x) + Math.abs(joy.y) > .05) { const dX = -Math.sin(camYaw), dZ = -Math.cos(camYaw), rX = Math.cos(camYaw), rZ = -Math.sin(camYaw);
+      mx_ = dX * joy.y + rX * joy.x; mz_ = dZ * joy.y + rZ * joy.x; mag = Math.hypot(mx_, mz_); }
     if (mag < .05 && walkTo) { mx_ = walkTo.x - P.pos.x; mz_ = walkTo.z - P.pos.z; const d = Math.hypot(mx_, mz_); if (d < .4) walkTo = null; mag = Math.min(1, d); }
     if (mag > 0) { mx_ /= mag; mz_ /= mag; mag = Math.min(1, mag); }
     const run = keys.shift || mag > .95 && isTouch ? 1 : 0, sp = (run ? 9 : 5) * mag;
@@ -1047,8 +1061,9 @@ function step(dt, t) {
     const before = P.pos.clone(); P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt; collide(P.pos);
     if (walkTo && P.pos.distanceTo(before) < sp * dt * .2) { walkTo.stuck = (walkTo.stuck || 0) + dt; if (walkTo.stuck > .6) walkTo = null; }
     const spd = Math.hypot(P.vel.x, P.vel.z);
-    if (spd > .3) P.face = angLerp(P.face, Math.atan2(P.vel.x, P.vel.z), ease(dt, 12));
-    if (fp && spd < .3 && mag < .05) P.face = angLerp(P.face, camYaw + PI, ease(dt, 6));
+    if (spd > .3 && !steer) P.face = angLerp(P.face, Math.atan2(P.vel.x, P.vel.z), ease(dt, 12));
+    if (fp && !steer && spd < .3 && mag < .05) P.face = angLerp(P.face, camYaw + PI, ease(dt, 6));
+    if ((steer || spd > .5) && clock - lookAt > 1.2) camYaw = angLerp(camYaw, P.face + PI, ease(dt, fp ? 14 : kt ? 7 : isTouch ? 1.4 : 2.4));
     if (P.y > 0 || P.vy > 0) { P.vy -= 16 * dt; P.y += P.vy * dt; if (P.y <= 0) { P.y = 0; P.vy = 0; } }
     P.phase += dt * spd * 1.9; P.run = lerp(P.run, Math.min(1, spd / 5), ease(dt, 8));
   }
