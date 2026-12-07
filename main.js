@@ -664,15 +664,45 @@ let mailFlag;
 await yieldUI('Growing the grass…');
 plantGrass();
 
-/* ---------- sound (synthesised, off until asked) ---------- */
-const AU = { ctx: null, on: false, out: null, wind: null };
+/* ---------- sound (synthesised voices, off until asked) ---------- */
+const AU = { ctx: null, on: false, out: null, bus: null, wind: null };
 function audioInit() {
   if (AU.ctx) return AU.ctx; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-  const c = AU.ctx = new AC(); AU.out = c.createGain(); AU.out.gain.value = .55; AU.out.connect(c.destination);
+  const c = AU.ctx = new AC(); buildBus(c); return c;
+}
+function buildBus(c) {
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(c.destination);
+  AU.out = c.createGain(); AU.out.gain.value = .8; AU.out.connect(comp);
   const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  AU.noise = buf; const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
-  const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380; const g = c.createGain(); g.gain.value = .045;
-  src.connect(f); f.connect(g); g.connect(AU.out); src.start(); AU.wind = g; return c;
+  AU.noise = buf;
+  // a short outdoor reverb so the voices sit in the farm instead of in your ear
+  const L = Math.floor(c.sampleRate * .7), ir = c.createBuffer(2, L, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const a = ir.getChannelData(ch); for (let i = 0; i < L; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 4.5) * (i < c.sampleRate * .012 ? 0 : 1); }
+  const conv = c.createConvolver(); conv.buffer = ir; const wet = c.createGain(); wet.gain.value = .12; conv.connect(wet); wet.connect(AU.out);
+  AU.bus = c.createGain(); AU.bus.connect(AU.out); AU.bus.connect(conv);
+  if (c.createBufferSource && !c.startRendering) { const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380; const g = c.createGain(); g.gain.value = .035;
+    src.connect(f); f.connect(g); g.connect(AU.out); src.start(); AU.wind = g; }
+}
+// ramp an AudioParam through [[u (0..1 of dur), value], ...]
+function ramp(p, pts, t0, dur, k = 1) { p.cancelScheduledValues(t0); p.setValueAtTime(pts[0][1] * k, t0); for (let i = 1; i < pts.length; i++) p.linearRampToValueAtTime(pts[i][1] * k, t0 + pts[i][0] * dur); }
+// source (buzz + breath) -> parallel formant filters (the mouth) -> envelope -> bus
+function voice(o) {
+  const c = AU.ctx, t0 = c.currentTime + (o.when || 0) + .01, D = o.dur, k = o.pitch || 1, end = t0 + D + .15;
+  const src = c.createGain(), osc = c.createOscillator(); osc.type = o.wave || 'sawtooth'; ramp(osc.frequency, o.f0, t0, D, k); osc.connect(src);
+  if (o.vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = o.vib[0]; lg.gain.value = o.vib[1] * o.f0[1][1] * k; l.connect(lg); lg.connect(osc.frequency); l.start(t0); l.stop(end); }
+  let o2; if (o.rough) { o2 = c.createOscillator(); o2.type = 'square'; ramp(o2.frequency, o.f0, t0, D, k * 1.007); const g2 = c.createGain(); g2.gain.value = o.rough; o2.connect(g2); g2.connect(src); o2.start(t0); o2.stop(end); }
+  if (o.noise) { const n = c.createBufferSource(); n.buffer = AU.noise; const ng = c.createGain(); ng.gain.value = o.noise; n.connect(ng); ng.connect(src); n.start(t0, Math.random()); n.stop(end); }
+  let pre = src;
+  if (o.am) { const am = c.createGain(); am.gain.value = 1 - o.am[1]; const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = o.am[0]; lg.gain.value = o.am[1]; l.connect(lg); lg.connect(am.gain); src.connect(am); pre = am; l.start(t0); l.stop(end); }
+  const mix = c.createGain();
+  for (const f of o.form) { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = f.q; if (Array.isArray(f.f)) ramp(b.frequency, f.f, t0, D, f.k ? k : 1); else b.frequency.value = f.f * (f.k ? k : 1);
+    const g = c.createGain(); g.gain.value = f.g; pre.connect(b); b.connect(g); g.connect(mix); }
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.lp || 4000; lp.Q.value = .5;
+  const amp = c.createGain(); ramp(amp.gain, o.amp, t0, D, (o.vol || 1) * (o.v || 1));
+  let tail = amp; if (c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = o.pan || 0; amp.connect(pn); tail = pn; }
+  mix.connect(lp); lp.connect(amp); tail.connect(AU.bus);
+  osc.start(t0); osc.stop(end);
 }
 function tone({ type = 'sine', f0, f1 = f0, dur, vol = .3, at = .01, filt, fq = 900, q = 1, vib = 0, vr = 6, when = 0 }) {
   const c = AU.ctx, t = c.currentTime + when, o = c.createOscillator(); o.type = type;
@@ -680,20 +710,49 @@ function tone({ type = 'sine', f0, f1 = f0, dur, vol = .3, at = .01, filt, fq = 
   if (vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = vr; lg.gain.value = vib; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur); }
   const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(.0002, vol), t + at); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
   let n = o; if (filt) { const f = c.createBiquadFilter(); f.type = filt; f.frequency.value = fq; f.Q.value = q; o.connect(f); n = f; }
-  n.connect(g); g.connect(AU.out); o.start(t); o.stop(t + dur + .05);
+  n.connect(g); g.connect(AU.bus); o.start(t); o.stop(t + dur + .05);
 }
+const R = (a, b) => a + Math.random() * (b - a);
 const SOUNDS = {
-  cluck: v => { for (let i = 0; i < 3; i++) tone({ type: 'square', f0: 560 - i * 30, f1: 360, dur: .07, vol: .12 * v, filt: 'bandpass', fq: 1300, q: 2, when: i * .13 + rnd(0, .03) }); },
-  peep: v => { for (let i = 0; i < 3; i++) tone({ f0: 3200, f1: 2500, dur: .08, vol: .06 * v, when: i * .16 }); },
-  crow: v => { tone({ type: 'sawtooth', f0: 520, f1: 760, dur: .25, vol: .14 * v, filt: 'bandpass', fq: 1500, q: 3 }); tone({ type: 'sawtooth', f0: 760, f1: 820, dur: .45, vol: .16 * v, filt: 'bandpass', fq: 1600, q: 3, vib: 30, vr: 11, when: .25 }); tone({ type: 'sawtooth', f0: 820, f1: 420, dur: .5, vol: .13 * v, filt: 'bandpass', fq: 1400, q: 3, when: .7 }); },
-  moo: v => { tone({ type: 'sawtooth', f0: 118, f1: 92, dur: 1.4, vol: .32 * v, at: .3, filt: 'lowpass', fq: 520, q: 6, vib: 2.5, vr: 5 }); tone({ type: 'sawtooth', f0: 236, f1: 184, dur: 1.4, vol: .08 * v, at: .3, filt: 'lowpass', fq: 700, q: 4 }); },
-  mooCalf: v => tone({ type: 'sawtooth', f0: 210, f1: 170, dur: .9, vol: .22 * v, at: .15, filt: 'lowpass', fq: 800, q: 5, vib: 4, vr: 6 }),
-  baa: v => tone({ type: 'sawtooth', f0: 330, f1: 290, dur: .75, vol: .2 * v, at: .04, filt: 'bandpass', fq: 950, q: 3, vib: 28, vr: 9 }),
-  baaLamb: v => tone({ type: 'sawtooth', f0: 540, f1: 470, dur: .6, vol: .16 * v, at: .04, filt: 'bandpass', fq: 1300, q: 3, vib: 40, vr: 10 }),
-  oink: v => { for (let i = 0; i < 2; i++) tone({ type: 'square', f0: 190, f1: 130, dur: .14, vol: .17 * v, filt: 'bandpass', fq: 650, q: 6, when: i * .2 }); },
-  squeal: v => tone({ type: 'square', f0: 900, f1: 1300, dur: .3, vol: .1 * v, filt: 'bandpass', fq: 1500, q: 4 }),
-  quack: v => { for (let i = 0; i < 2; i++) tone({ type: 'sawtooth', f0: 470, f1: 400, dur: .15, vol: .17 * v, filt: 'bandpass', fq: 1250, q: 7, when: i * .22 }); },
-  chirp: v => { const f = rnd(2600, 3800); for (let i = 0; i < 3; i++) tone({ f0: f, f1: f * 1.35, dur: .07, vol: .045 * v, when: i * .11 }); },
+  // cow: closed-mouth "mmm" opening into a long "ooo-aah", pitch rises then sags
+  moo: v => voice({ v, dur: R(1.3, 1.75), pitch: R(.9, 1.1), f0: [[0, 88], [.18, 116], [.55, 124], [.85, 104], [1, 80]], vib: [4.5, .012], noise: .05, rough: .14,
+    form: [{ f: [[0, 230], [.2, 470], [.6, 600], [1, 320]], q: 3, g: 1 }, { f: [[0, 620], [.2, 880], [.6, 1050], [1, 720]], q: 5, g: .5 }, { f: 2450, q: 6, g: .1 }],
+    amp: [[0, 0], [.08, .3], [.22, 1], [.72, .82], [1, 0]], vol: 1.25, lp: 1400 }),
+  mooCalf: v => voice({ v, dur: R(.75, 1), pitch: R(.95, 1.08), f0: [[0, 170], [.2, 225], [.6, 215], [1, 150]], vib: [5.5, .018], noise: .06, rough: .12,
+    form: [{ f: [[0, 300], [.2, 620], [1, 420]], q: 3, g: 1 }, { f: [[0, 900], [.2, 1250], [1, 950]], q: 5, g: .5 }, { f: 2800, q: 6, g: .1 }],
+    amp: [[0, 0], [.1, .5], [.25, 1], [.7, .8], [1, 0]], vol: 1.3, lp: 2000 }),
+  // sheep: "b-aaa" with the fast flutter that makes a bleat
+  baa: v => { const fl = R(16, 21); voice({ v, dur: R(.6, .85), pitch: R(.9, 1.08), f0: [[0, 240], [.1, 300], [.6, 285], [1, 225]], vib: [fl, .045], am: [fl, .55], noise: .07, rough: .22,
+    form: [{ f: [[0, 320], [.12, 760], [1, 660]], q: 4, g: 1 }, { f: [[0, 1150], [.12, 1750], [1, 1550]], q: 6, g: .6 }, { f: 2650, q: 7, g: .22 }],
+    amp: [[0, 0], [.05, .8], [.15, 1], [.75, .75], [1, 0]], vol: 1.6, lp: 4500 }); },
+  baaLamb: v => { const fl = R(20, 25); voice({ v, dur: R(.45, .6), pitch: R(1.55, 1.75), f0: [[0, 240], [.1, 300], [.6, 290], [1, 240]], vib: [fl, .05], am: [fl, .5], noise: .06, rough: .15,
+    form: [{ f: [[0, 400], [.12, 900], [1, 800]], q: 4, g: 1 }, { f: [[0, 1400], [.12, 2100], [1, 1900]], q: 6, g: .6 }, { f: 3100, q: 7, g: .2 }],
+    amp: [[0, 0], [.06, .8], [.15, 1], [.75, .7], [1, 0]], vol: 1.8, lp: 5500 }); },
+  // hen: a few short "buk"s, sometimes ending in "ba-GAWK"
+  cluck: v => { const n = 2 + Math.floor(Math.random() * 3), p = R(.9, 1.12); let t = 0;
+    for (let i = 0; i < n; i++) { voice({ v, when: t, dur: R(.07, .1), pitch: p * R(.95, 1.05), wave: 'square', f0: [[0, 470], [.4, 430], [1, 300]], noise: .25,
+      form: [{ f: 950, q: 5, g: 1, k: 1 }, { f: 1800, q: 7, g: .5, k: 1 }], amp: [[0, 0], [.1, 1], [.5, .55], [1, 0]], vol: 2.2, lp: 3500 }); t += R(.11, .17); }
+    if (Math.random() < .35) voice({ v, when: t + .05, dur: .38, pitch: p, wave: 'square', f0: [[0, 360], [.25, 650], [.6, 610], [1, 420]], noise: .2, rough: .2,
+      form: [{ f: [[0, 600], [.3, 950], [1, 800]], q: 5, g: 1 }, { f: [[0, 1300], [.3, 1900], [1, 1600]], q: 7, g: .55 }], amp: [[0, 0], [.1, .7], [.3, 1], [.8, .7], [1, 0]], vol: 1.6, lp: 4000 }); },
+  peep: v => { const n = 2 + Math.floor(Math.random() * 2), p = R(.92, 1.1); for (let i = 0; i < n; i++) voice({ v, when: i * R(.14, .2), dur: .09, pitch: p, wave: 'sine', f0: [[0, 3500], [.35, 4300], [1, 3300]],
+    form: [{ f: 4000, q: .4, g: 1 }], amp: [[0, 0], [.15, 1], [.6, .7], [1, 0]], vol: .35, lp: 9000 }); },
+  // rooster: cock - a - doodle - dooooo
+  crow: v => { const p = R(.94, 1.06), S = [[.13, [[0, 500], [1, 560]]], [.09, [[0, 560], [1, 620]]], [.32, [[0, 640], [.5, 820], [1, 760]]], [.85, [[0, 780], [.25, 870], [.75, 720], [1, 520]]]]; let t = 0;
+    S.forEach(([dur, f0], i) => { voice({ v, when: t, dur, pitch: p, f0, vib: i === 3 ? [7, .025] : null, noise: .14, rough: .3,
+      form: [{ f: i === 3 ? [[0, 850], [1, 650]] : 800, q: 4, g: 1 }, { f: 1550, q: 5, g: .55 }, { f: 2900, q: 6, g: .25 }],
+      amp: [[0, 0], [.12, 1], [.75, .85], [1, 0]], vol: .8, lp: 4500 }); t += dur + (i === 0 ? .02 : .04); }); },
+  // pig: rough nasal grunts
+  oink: v => { const p = R(.9, 1.1), n = 1 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < n; i++) voice({ v, when: i * R(.24, .3), dur: R(.17, .24), pitch: p * (i ? .9 : 1), f0: [[0, 110], [.3, 165], [1, 95]], am: [R(27, 36), .5], noise: .35, rough: .3,
+      form: [{ f: 360, q: 3, g: 1 }, { f: 1050, q: 4, g: .5 }, { f: 2200, q: 5, g: .15 }], amp: [[0, 0], [.15, 1], [.6, .7], [1, 0]], vol: 1.8, lp: 2500 }); },
+  squeal: v => voice({ v, dur: R(.3, .42), pitch: R(.92, 1.08), f0: [[0, 800], [.3, 1300], [1, 1000]], noise: .2, rough: .2,
+    form: [{ f: 1500, q: 3, g: 1 }, { f: 3000, q: 4, g: .4 }], amp: [[0, 0], [.1, 1], [.7, .7], [1, 0]], vol: .8, lp: 6000 }),
+  // duck: nasal "waak"
+  quack: v => { const p = R(.9, 1.1), n = 1 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) voice({ v, when: i * R(.19, .25), dur: R(.14, .19), pitch: p, f0: [[0, 330], [.2, 380], [1, 240]], noise: .15, rough: .4,
+      form: [{ f: [[0, 700], [.2, 1000], [1, 750]], q: 5, g: 1 }, { f: [[0, 1300], [.2, 1700], [1, 1400]], q: 8, g: .7 }, { f: 2600, q: 8, g: .2 }],
+      amp: [[0, 0], [.08, 1], [.5, .8], [1, 0]], vol: 2.2, lp: 4200 }); },
+  chirp: v => { const f = R(2600, 3800); for (let i = 0; i < 3; i++) tone({ f0: f, f1: f * 1.35, dur: .07, vol: .03 * v, when: i * .11 }); },
   egg: v => [660, 880, 1320].forEach((f, i) => tone({ type: 'triangle', f0: f, f1: f, dur: .35, vol: .14 * v, when: i * .09 })),
   pop: v => tone({ f0: 500, f1: 900, dur: .1, vol: .08 * v }),
   fanfare: v => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone({ type: 'triangle', f0: f, f1: f, dur: i > 3 ? .5 : .16, vol: .13 * v, when: [0, .11, .22, .33, .5, .62][i] })),
@@ -702,8 +761,11 @@ const SOUNDS = {
 };
 function noiseHit(vol, dur, freq, when = 0) { const c = AU.ctx, t = c.currentTime + when, s = c.createBufferSource(); s.buffer = AU.noise;
   const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-  s.connect(f); f.connect(g); g.connect(AU.out); s.start(t, Math.random()); s.stop(t + dur + .05); }
+  s.connect(f); f.connect(g); g.connect(AU.bus); s.start(t, Math.random()); s.stop(t + dur + .05); }
 function snd(k, v = 1) { if (AU.on && AU.ctx && SOUNDS[k] && v > .02) SOUNDS[k](v); }
+window.__sndTest = async (k, sec = 2.5, withData = false) => { const c = new OfflineAudioContext(2, 44100 * sec, 44100), keep = { ...AU }; AU.ctx = c; buildBus(c); SOUNDS[k](1);
+  const b = await c.startRendering(); Object.assign(AU, keep); const d = b.getChannelData(0); let pk = 0, rms = 0, bad = 0; for (const x of d) { if (!isFinite(x)) bad++; pk = Math.max(pk, Math.abs(x)); rms += x * x; }
+  return { k, peak: +pk.toFixed(3), rms: +Math.sqrt(rms / d.length).toFixed(4), bad, data: withData ? Array.from(d) : null }; };
 
 /* ---------- DOM overlays: labels, bubbles, prompt, minimap ---------- */
 const labelEls = {}, labelPos = {};
@@ -753,11 +815,11 @@ const keys = {}; let camYaw = 0, camPitch = .42, camDist = isTouch ? 8.5 : 7.5, 
 let started = false, startT = 0, walkTo = null, nearId = null, openPos = null;
 const joy = { x: 0, y: 0, id: null };
 const inPanel = e => e.target && e.target.closest && e.target.closest('#panel,#paper,#travel,button,a');
-addEventListener('keydown', e => { if (!started) return; const k = e.key.toLowerCase();
+addEventListener('keydown', e => { if (!started || (UI.guideOpen && UI.guideOpen())) return; const k = e.key.toLowerCase();
   if (k === 'e' && !(e.target.closest && e.target.closest('#paper'))) { if (nearId) UI.isOpen() === nearId ? UI.close() : activate(nearId); return; }
   if (inPanel(e) && !(e.target === canvas)) { if (!['w', 'a', 's', 'd', 'shift'].includes(k)) return; }
   if (k === 'v') return toggleView();
-  if (k === ' ' && P.y === 0) { P.vy = 5.2; snd('pop', .6); e.preventDefault(); }
+  if (k === ' ' && P.y === 0) { P.vy = 5.2; snd('pop', .6); e.preventDefault(); UI.drill && UI.drill('jump'); }
   if (k.startsWith('arrow') || k === ' ') e.preventDefault();
   keys[k] = true; walkTo = null; });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
@@ -772,7 +834,7 @@ let drag = null, hoverT = 0;
 canvas.addEventListener('pointerdown', e => { canvas.focus({ preventScroll: true }); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
 canvas.addEventListener('pointermove', e => {
   if (drag && drag.id === e.pointerId) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
-    if (started && drag.moved > 6) { camYaw -= dx * .0062; if (fp) fpPitch = clamp(fpPitch - dy * .005, -1.2, 1.2); else camPitch = clamp(camPitch + dy * .0045, .08, 1.25); } return; }
+    if (started && drag.moved > 6) { if (drag.moved > 40) UI.drill && UI.drill('look'); camYaw -= dx * .0062; if (fp) fpPitch = clamp(fpPitch - dy * .005, -1.2, 1.2); else camPitch = clamp(camPitch + dy * .0045, .08, 1.25); } return; }
   if (e.pointerType === 'mouse' && started && performance.now() - hoverT > 90) { hoverT = performance.now(); const h = hit(e); canvas.style.cursor = h && (h.object.userData.critter || h.object.userData.station) ? 'pointer' : 'grab'; } });
 canvas.addEventListener('pointerup', e => { if (!drag || drag.id !== e.pointerId) return; const m = drag.moved; drag = null; if (!started || m > 8) return;
   const h = hit(e, true); if (!h) return;
@@ -781,7 +843,10 @@ canvas.addEventListener('pointerup', e => { if (!drag || drag.id !== e.pointerId
   if (u.critter) { u.critter.poke(); if (u.critter.st && STN[u.critter.st]) UI.open(u.critter.st); }
   else if (u.station) activate(u.station); });
 canvas.addEventListener('pointercancel', () => { drag = null; });
-canvas.addEventListener('wheel', e => { e.preventDefault(); if (!fp) camDist = clamp(camDist * (1 + e.deltaY * .0012), 3.5, 18); }, { passive: false });
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (!started) return;
+  const pad = !e.ctrlKey && e.deltaMode === 0 && (Math.abs(e.deltaX) > .5 || Math.abs(e.deltaY) < 40);
+  if (pad) { camYaw += e.deltaX * .0042; if (fp) fpPitch = clamp(fpPitch - e.deltaY * .003, -1.2, 1.2); else camPitch = clamp(camPitch + e.deltaY * .0028, .08, 1.25); UI.drill && UI.drill('look'); }
+  else if (!fp) camDist = clamp(camDist * (1 + e.deltaY * (e.ctrlKey ? .01 : .0012)), 3.5, 18); }, { passive: false });
 { const J = $('#joy'), K = $('#knob');
   const upd = e => { const r = J.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const d = Math.hypot(dx, dy), R = r.width / 2 - 14;
     if (d > R) { dx *= R / d; dy *= R / d; } K.style.transform = `translate(${dx}px,${dy}px)`; joy.x = dx / R; joy.y = -dy / R; walkTo = null; };
@@ -966,7 +1031,7 @@ function buildSigns() {
 
 const tmp = new V3(), tmp2 = new V3(), camTgt = new V3(), introPos = new V3(), introLook = new V3();
 const INTRO = new T.CatmullRomCurve3([[24, 15, 40], [52, 18, 2], [46, 20, -48], [0, 22, -78], [-48, 19, -56], [-60, 17, -12], [-34, 15, 30], [2, 13, 44]].map(p => new V3(...p)), true);
-let last = performance.now(), miniT = 0, ambT = 2, sayT = 3, lblT = 0;
+let last = performance.now(), miniT = 0, ambT = 2, sayT = 3, lblT = 0, walkT = 0, runT = 0;
 function step(dt, t) {
   windU.value = t;
   // player
@@ -977,6 +1042,7 @@ function step(dt, t) {
     if (mag < .05 && walkTo) { mx_ = walkTo.x - P.pos.x; mz_ = walkTo.z - P.pos.z; const d = Math.hypot(mx_, mz_); if (d < .4) walkTo = null; mag = Math.min(1, d); }
     if (mag > 0) { mx_ /= mag; mz_ /= mag; mag = Math.min(1, mag); }
     const run = keys.shift || mag > .95 && isTouch ? 1 : 0, sp = (run ? 9 : 5) * mag;
+    if (mag > .3 && UI.drill) { if ((walkT += dt) > .15) UI.drill('walk'); if (run && (runT += dt) > .15) UI.drill('run'); }
     P.vel.x = lerp(P.vel.x, mx_ * sp, ease(dt, 10)); P.vel.z = lerp(P.vel.z, mz_ * sp, ease(dt, 10));
     const before = P.pos.clone(); P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt; collide(P.pos);
     if (walkTo && P.pos.distanceTo(before) < sp * dt * .2) { walkTo.stuck = (walkTo.stuck || 0) + dt; if (walkTo.stuck > .6) walkTo = null; }
@@ -1042,19 +1108,31 @@ function step(dt, t) {
   camera.updateMatrixWorld();
   if (!started) return;
   // proximity
-  let best = null, bd = 1e9; for (const id in STN) { const s = STN[id], d = Math.hypot(P.pos.x - s.t[0], P.pos.z - s.t[1]); if (d < s.r && d < bd) { bd = d; best = id; } }
+  let best = null, bd = 1e9; for (const id in STN) { const s = STN[id]; let d = Math.hypot(P.pos.x - s.t[0], P.pos.z - s.t[1]), near = d < s.r; const r = PENR[id];
+    if (r) { const qx = clamp(P.pos.x, r[0] - r[2] / 2, r[0] + r[2] / 2), qz = clamp(P.pos.z, r[1] - r[3] / 2, r[1] + r[3] / 2), dr = Math.hypot(P.pos.x - qx, P.pos.z - qz); if (dr < 2.6) { near = true; d = Math.min(d, dr); } }
+    if (near && d < bd) { bd = d; best = id; } }
   if (best !== nearId) { nearId = best; if (best) { promptEl.innerHTML = (isTouch ? '' : '<kbd>E</kbd>') + (best === 'gift' ? (G.opened ? 'Read the letter again' : 'Open the gift') : 'Open the '); if (best !== 'gift') promptEl.append(UI.nameOf(best)); snd('pop', .5); } }
-  promptEl.hidden = !nearId || UI.isOpen() === nearId;
+  promptEl.hidden = !nearId || UI.isOpen() === nearId || (UI.guideOpen && UI.guideOpen());
   if (UI.isOpen()) { if (!openPos) openPos = P.pos.clone(); else if (P.pos.distanceTo(openPos) > 9) UI.close(); } else openPos = null;
   // chatter + sounds
   if ((sayT -= dt) <= 0) { sayT = rnd(3.5, 6.5); let st = null, sd = 20;
     for (const id of ['chickens', 'cows', 'sheep', 'pigs', 'cane']) { const s = STN[id], d = Math.hypot(P.pos.x - s.t[0], P.pos.z - s.t[1]); if (d < sd) { sd = d; st = id; } }
-    if (Math.hypot(P.pos.x - POND.x, P.pos.z - POND.z) < 14) { const d = pick(ducks); say(d); snd('quack', .5); }
-    else if (st) { const who = st === 'cane' ? scareAnchor : pick(byStation[st]); say(who); if (who.o.sound) snd(who.o.sound, .7 * (1 - sd / 22)); } }
+    if (Math.hypot(P.pos.x - POND.x, P.pos.z - POND.z) < 14) { const d = pick(ducks); say(d); if (Math.random() < .6) snd('quack', .55); }
+    else if (st) { const who = st === 'cane' ? scareAnchor : pick(byStation[st]); say(who); if (who.o.sound && Math.random() < .6) snd(who.o.sound, .75 * (1 - sd / 22)); } }
   if ((ambT -= dt) <= 0) { ambT = rnd(2.5, 7); snd('chirp', rnd(.4, 1)); }
 }
+const PENR = { chickens: [-20, -8, 10, 8], cows: [22, -8, 16, 12], sheep: [-20, -32, 11, 9], pigs: [18, -32, 10, 8], cane: [0, -50, 22, 12] };
+const wpr = $('#wprompt'); let wprId = null;
+function placeWprompt(W, H) {
+  const id = started && nearId && UI.isOpen() !== nearId && !(UI.guideOpen && UI.guideOpen()) && $('#letter').hidden ? nearId : null;
+  if (id !== wprId) { wprId = id; if (id) { const s = UI.STATIONS.find(x => x.id === id); $('#wprT').textContent = id === 'gift' ? (G.opened ? 'Read the letter again' : 'Open your gift') : s.name; $('#wprS').textContent = id === 'gift' ? 'Your reward' : s.sub; } }
+  if (!id) { wpr.hidden = true; return; }
+  const r = PENR[id], lp = labelPos[id] || tmp2.set(GIFT.x, 2.2, GIFT.z); let ax = lp.x, az = lp.z, ay = 2.4;
+  if (r) { ax = clamp(P.pos.x, r[0] - r[2] / 2, r[0] + r[2] / 2); az = clamp(P.pos.z, r[1] - r[3] / 2, r[1] + r[3] / 2); if (Math.hypot(lp.x - P.pos.x, lp.z - P.pos.z) < 4) { ax = lp.x; az = lp.z; ay = lp.y - .3; } }
+  tmp.set(ax, ay, az).project(camera); if (tmp.z > 1 || Math.abs(tmp.x) > 1 || Math.abs(tmp.y) > 1) { wpr.hidden = true; return; }
+  wpr.hidden = false; wpr.style.transform = `translate(${clamp((tmp.x + 1) / 2 * W, 140, W - 140)}px,${clamp((1 - tmp.y) / 2 * H, 150, H - 190)}px) translate(-50%,-100%)`; }
 function overlays(t) {
-  const W = innerWidth, H = innerHeight; waypoint();
+  const W = innerWidth, H = innerHeight; waypoint(); placeWprompt(W, H);
   if (started) for (const id in labelEls) { const el = labelEls[id], p = labelPos[id]; if (!p) continue; tmp.copy(p).project(camera); const d = camera.position.distanceTo(p);
     const vis = tmp.z < 1 && d < 70 && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1 && !(nearId === id);
     if (el.hidden === vis) el.hidden = !vis;
@@ -1073,7 +1151,7 @@ function loop(now) {
 
 window.FARM = { ok: false,
   start() { started = true; startT = clock; startWall = performance.now(); canvas.focus({ preventScroll: true }); },
-  started: () => started, soundOn: () => AU.on, unlockGift, screenPos,
+  started: () => started, soundOn: () => AU.on, unlockGift, screenPos, near: () => nearId,
   travel, collect, focus() { canvas.focus({ preventScroll: true }); }, info: () => ({ ...renderer.info.render }) };
 /* adaptive quality: step down if this device can't keep up */
 { let n = 0, acc = 0, lowered = 0;
