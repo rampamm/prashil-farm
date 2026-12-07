@@ -122,7 +122,7 @@ a{color:var(--green);font-weight:700}
 </div>
 
 <canvas id="mini" width="300" height="300" hidden aria-label="Farm map. Click a marker to travel there."></canvas>
-<div id="hint" hidden><b>W/S</b> walk · <b>A/D</b> turn · or click the ground to walk there · <b>Shift</b> run · <b>Space</b> jump · <b>E</b> open a pen · <b>H</b> controls</div>
+<div id="hint" hidden><b>WASD</b> walk · <b>← →</b> turn view · or click the ground to walk there · <b>Shift</b> run · <b>Space</b> jump · <b>E</b> open a pen · <b>H</b> controls</div>
 <div id="joy" aria-hidden="true"><div id="knob"></div></div>
 <style>
 .kc{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 9px;border-radius:9px;background:linear-gradient(#fff,#ece4d4);border:1px solid #cdbf9f;box-shadow:0 3px 0 #b9a985,0 4px 10px rgba(0,0,0,.12);font:700 14px Manrope,sans-serif;color:#2a2116;white-space:nowrap}
@@ -150,7 +150,7 @@ a{color:var(--green);font-weight:700}
 #gGo kbd{font:700 12px Manrope;background:rgba(255,255,255,.18);border-radius:6px;padding:2px 7px;margin-left:8px}
 #drill{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:6;display:flex;gap:6px;align-items:center;padding:6px 8px 6px 14px;border-radius:999px;font-size:13px;font-weight:700;transition:opacity .6s}
 #drill em{font-style:normal;opacity:.75;margin-right:4px}
-#drill span{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.1);transition:background .3s}
+#drill span{display:inline-flex;white-space:nowrap;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.1);transition:background .3s}
 #drill span::before{content:"";width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(255,255,255,.6)}
 #drill span.ok{background:rgba(110,190,90,.35)}#drill span.ok::before{background:#8fe06f;border-color:#8fe06f}
 #wprompt{position:fixed;left:0;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 18px 10px 10px;border-radius:18px;background:rgba(248,244,236,.96);box-shadow:0 14px 34px rgba(0,0,0,.3);pointer-events:auto;cursor:pointer;border:0;color:var(--ink);text-align:left;will-change:transform}
@@ -521,9 +521,9 @@ const GUIDE=touch?[
  [kc('Tap'),'Say hi','Tap an animal and it reacts.'],
  [kc('Map'),'Fast travel','Use the Map button to jump straight to any pen.']]
 :[
- ['<div class="wasd">'+['W','A','S','D'].map(k=>kc(k)).join('')+'</div>','Walk and turn','W and S walk forward and back. A and D turn. The camera follows behind you, so you never need to steer it.'],
+ ['<div class="wasd">'+['W','A','S','D'].map(k=>kc(k)).join('')+'</div>','Walk','W A S D walk the way you press. The camera eases in behind the farmer as he walks, so holding D curves him round to the right.'],
+ [kc('←')+kc('→'),'Turn the view','Arrow keys turn the camera. Or swipe with two fingers on the trackpad, or drag. Pinch or scroll to zoom.'],
  [kc('Click','w'),'Click to walk','Or just click anywhere on the ground and the farmer walks there.'],
- ['<div class="pad"><i></i><i></i></div>','Look around (optional)','Swipe with two fingers or drag to look around. Pinch or scroll to zoom. The camera settles back behind you when you walk.'],
  [kc('Shift','w')+'<span style="font-weight:700">+</span>'+kc('W'),'Run','Hold Shift while you walk.'],
  [kc('Space','xw'),'Jump','A small hop. The animals love it.'],
  [kc('E','gold'),'Open a pen','Walk up to a pen. When "Press E" appears, press E to read that chapter.'],
@@ -531,7 +531,7 @@ const GUIDE=touch?[
  [kc('Click','w'),'Say hi','Click an animal and it says something about my work.']];
 $('#gGrid').innerHTML=GUIDE.map(([v,b,s])=>`<div class="gi"><div class="vis">${v}</div><div><b>${b}</b><span class="gd">${s}</span></div></div>`).join('');
 if(touch)$('#gTip').innerHTML='Follow the golden beacon to your next mission. Tap Controls to see this again.';
-const DRILL=touch?[['look','Look around'],['walk','Walk']]:[['walk','Walk (W)'],['turn','Turn (A / D)'],['run','Run (Shift)'],['jump','Jump (Space)']];
+const DRILL=touch?[['look','Look around'],['walk','Walk']]:[['walk','Walk (WASD)'],['turn','Turn view (← →)'],['run','Run (Shift)'],['jump','Jump (Space)']];
 const drillDone=new Set();let drillOn=false;
 function showGuide(){$('#guide').hidden=false;setTimeout(()=>$('#gGo').focus({preventScroll:true}),50)}
 function closeGuide(){if($('#guide').hidden)return;$('#guide').hidden=true;window.FARM&&FARM.focus();
